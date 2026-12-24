@@ -1,0 +1,1144 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>sys_rescue.exe — 4 этапа</title>
+  <style>
+    :root {
+      --bg: #070b10;
+      --panel: rgba(13, 20, 29, 0.94);
+      --panel-2: #111b27;
+      --border: #1e3247;
+      --accent: #00ff88;
+      --accent-dim: #00c96b;
+      --blue: #38bdf8;
+      --danger: #ff4d6a;
+      --warn: #facc15;
+      --text: #e2f1f8;
+      --muted: #6f8ba4;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: "Consolas", "Fira Code", "Courier New", monospace;
+      padding: 16px;
+      overflow-x: hidden;
+    }
+
+    #matrix-bg {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      opacity: 0.22;
+      pointer-events: none;
+    }
+
+    .window {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 620px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 0 40px rgba(0, 255, 136, 0.1), 0 20px 50px rgba(0, 0, 0, 0.72);
+      overflow: hidden;
+      backdrop-filter: blur(4px);
+    }
+
+    .window.shake { animation: shake 0.25s linear; }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      75% { transform: translateX(6px); }
+    }
+
+    .titlebar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 14px;
+      background: #0a1017;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .dots { display: flex; gap: 6px; flex-shrink: 0; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; }
+    .dot.r { background: #ff5f56; }
+    .dot.y { background: #ffbd2e; }
+    .dot.g { background: #27c93f; }
+
+    .title-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .top-actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+    .mini-btn {
+      padding: 3px 8px;
+      font-size: 11px;
+      background: #101924;
+      color: var(--accent);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .mini-btn:hover {
+      border-color: var(--accent-dim);
+      background: rgba(0, 255, 136, 0.12);
+    }
+
+    .box { padding: 20px; text-align: center; }
+
+    .header-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 20px;
+      letter-spacing: 0.5px;
+      color: var(--accent);
+      text-shadow: 0 0 12px rgba(0, 255, 136, 0.35);
+    }
+
+    .combo-badge {
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: bold;
+      background: rgba(250, 204, 21, 0.15);
+      border: 1px solid var(--warn);
+      color: var(--warn);
+    }
+
+    .subtitle {
+      font-size: 12px;
+      color: var(--muted);
+      margin: 6px 0 14px;
+    }
+
+    .stages {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .stage-pill {
+      padding: 7px 6px;
+      border-radius: 6px;
+      font-size: 11px;
+      background: #101924;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-weight: bold;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .stage-pill.active {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: var(--blue);
+      color: var(--blue);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.2);
+    }
+
+    .stage-pill.done {
+      background: rgba(0, 255, 136, 0.12);
+      border-color: var(--accent-dim);
+      color: var(--accent);
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin: 10px 0 16px;
+    }
+
+    .stat-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 6px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .stat-card b {
+      display: block;
+      margin-top: 3px;
+      font-size: 14px;
+      color: var(--text);
+    }
+
+    .stat-card.best b { color: var(--warn); }
+
+    .alert {
+      padding: 18px 16px;
+      border-radius: 8px;
+      background: #0a1119;
+      border: 1px solid var(--danger);
+      border-left: 4px solid var(--danger);
+      font-size: 16px;
+      font-weight: bold;
+      margin-bottom: 16px;
+      min-height: 82px;
+      display: grid;
+      place-items: center;
+      line-height: 1.45;
+      box-shadow: inset 0 0 20px rgba(255, 77, 106, 0.08);
+    }
+
+    .boot-card {
+      text-align: left;
+      background: #0a1119;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 14px;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .bsod {
+      background: #0b3d91;
+      border: 2px solid #93c5fd;
+      border-left-width: 6px;
+      color: #fff;
+      text-align: left;
+      display: block;
+      font-size: 13px;
+      font-weight: normal;
+      box-shadow: none;
+    }
+
+    .bsod strong { display: block; font-size: 16px; margin-bottom: 6px; }
+
+    .btns { display: grid; gap: 9px; }
+
+    button.action-btn {
+      padding: 12px 14px;
+      font-size: 14px;
+      font-family: inherit;
+      background: rgba(0, 255, 136, 0.12);
+      color: var(--accent);
+      border: 1px solid var(--accent-dim);
+      border-radius: 7px;
+      cursor: pointer;
+      font-weight: bold;
+      text-align: left;
+      transition: background 0.15s ease, transform 0.08s ease, box-shadow 0.15s ease;
+    }
+
+    button.action-btn:hover {
+      background: rgba(0, 255, 136, 0.22);
+      box-shadow: 0 0 14px rgba(0, 255, 136, 0.22);
+    }
+
+    button.action-btn.center { text-align: center; }
+    button.action-btn:active { transform: scale(0.99); }
+
+    .seq-box {
+      background: #080d14;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 18px;
+      margin-bottom: 12px;
+    }
+
+    .seq-keys {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin: 14px 0;
+      flex-wrap: wrap;
+    }
+
+    .key-chip {
+      width: 48px;
+      height: 48px;
+      display: grid;
+      place-items: center;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #101924;
+      font-size: 18px;
+      font-weight: bold;
+      color: var(--text);
+    }
+
+    .key-chip.ok {
+      border-color: var(--accent);
+      background: rgba(0, 255, 136, 0.18);
+      color: var(--accent);
+    }
+
+    .key-chip.current {
+      border-color: var(--warn);
+      box-shadow: 0 0 12px rgba(250, 204, 21, 0.35);
+    }
+
+    .pad-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      max-width: 300px;
+      margin: 0 auto;
+    }
+
+    .pad-btn {
+      padding: 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #101924;
+      color: var(--blue);
+      font-family: inherit;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .pad-btn:hover { background: rgba(56, 189, 248, 0.16); }
+
+    .arena {
+      position: relative;
+      height: 280px;
+      background: #080d14;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      margin-bottom: 12px;
+      background-image: linear-gradient(rgba(56, 189, 248, 0.04) 1px, transparent 1px);
+      background-size: 100% 24px;
+    }
+
+    .target {
+      position: absolute;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-family: inherit;
+      font-weight: bold;
+      cursor: pointer;
+      user-select: none;
+      text-align: center;
+    }
+
+    .target.bad {
+      background: rgba(255, 77, 106, 0.18);
+      border: 1px solid var(--danger);
+      color: #ffd0d8;
+      box-shadow: 0 0 10px rgba(255, 77, 106, 0.35);
+    }
+
+    .target.good {
+      background: rgba(0, 255, 136, 0.15);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+    }
+
+    canvas#game-canvas {
+      width: 100%;
+      height: 280px;
+      display: block;
+      background: #080d14;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 12px;
+    }
+
+    .log {
+      min-height: 22px;
+      font-size: 13px;
+      margin-bottom: 8px;
+      color: var(--muted);
+    }
+
+    .ticker {
+      font-size: 11px;
+      color: #4f6b82;
+      background: #090f16;
+      border: 1px solid #162434;
+      border-radius: 6px;
+      padding: 6px 10px;
+      margin-bottom: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .controls-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .secondary {
+      padding: 11px 12px;
+      font-size: 13px;
+      font-family: inherit;
+      font-weight: bold;
+      border-radius: 7px;
+      cursor: pointer;
+      background: #101924;
+      border: 1px solid var(--border);
+      color: var(--blue);
+      text-align: center;
+      transition: background 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .secondary:hover {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: var(--blue);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.18);
+    }
+
+    .achievements {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 14px;
+      justify-content: center;
+    }
+
+    .ach {
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #0c131d;
+      color: var(--muted);
+    }
+
+    .ach.unlocked {
+      border-color: var(--accent-dim);
+      color: var(--accent);
+      background: rgba(0, 255, 136, 0.1);
+    }
+
+    .hint {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="matrix-bg"></canvas>
+
+  <div class="window" id="game-window">
+    <div class="titlebar">
+      <div class="dots">
+        <span class="dot r"></span>
+        <span class="dot y"></span>
+        <span class="dot g"></span>
+      </div>
+      <span class="title-text">root@pc:~/rescue-game$ ./start.sh</span>
+      <div class="top-actions">
+        <button class="mini-btn" id="mode-toggle" onclick="toggleMode()">MODE: NORM</button>
+        <button class="mini-btn" id="sound-toggle" onclick="toggleSound()">SFX: ON</button>
+      </div>
+    </div>
+
+    <div class="box">
+      <div class="header-row">
+        <h2>&gt; СПАСИ_КОМПЬЮТЕР.exe</h2>
+        <span class="combo-badge" id="combo-badge">x1 (0)</span>
+      </div>
+      <div class="subtitle">// 4 этапа • клик по этапу для перехода • R — рестарт при финале</div>
+
+      <div class="stages">
+        <button class="stage-pill active" id="pill-1" onclick="startStage(1)">[1] ВОПРОСЫ</button>
+        <button class="stage-pill" id="pill-2" onclick="startStage(2)">[2] АНТИВИРУС</button>
+        <button class="stage-pill" id="pill-3" onclick="startStage(3)">[3] УВОРОТ</button>
+        <button class="stage-pill" id="pill-4" onclick="startStage(4)">[4] ФАЕРВОЛ</button>
+      </div>
+
+      <div class="stats">
+        <div class="stat-card">SCORE <b id="score">0</b></div>
+        <div class="stat-card best">BEST <b id="best-score">0</b></div>
+        <div class="stat-card">HP <b id="lives">❤️❤️❤️</b></div>
+        <div class="stat-card">TIMER <b id="time">40s</b></div>
+      </div>
+
+      <div id="stage-content"></div>
+      <div class="log" id="log"></div>
+      <div class="ticker" id="ticker">[daemon] waiting for operator input...</div>
+
+      <div class="controls-row">
+        <button class="secondary" onclick="startStage(currentStage)">↻ Повтор этапа</button>
+        <button class="secondary" onclick="startFullRun()">⟲ Начать с 1 этапа</button>
+      </div>
+
+      <div class="achievements" id="achievements"></div>
+      <div class="hint" id="hint">Нажимай клавиши 1, 2, 3 или кнопки мышью.</div>
+    </div>
+  </div>
+
+  <script>
+    // --- Матрица ---
+    (function initMatrix() {
+      const c = document.getElementById("matrix-bg");
+      const ctx = c.getContext("2d");
+      const chars = "01ABCDEFGHIJKLMNOPQRSTUVWXYZ#$%&*<>";
+      const fontSize = 14;
+      let drops = [];
+
+      function resize() {
+        c.width = window.innerWidth;
+        c.height = window.innerHeight;
+        drops = Array.from({ length: Math.floor(c.width / fontSize) }, () => Math.random() * -40);
+      }
+
+      resize();
+      window.addEventListener("resize", resize);
+
+      setInterval(() => {
+        ctx.fillStyle = "rgba(7, 11, 16, 0.08)";
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.fillStyle = "#00ff88";
+        ctx.font = `${fontSize}px monospace`;
+        for (let i = 0; i < drops.length; i++) {
+          const text = chars[Math.floor(Math.random() * chars.length)];
+          ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+          if (drops[i] * fontSize > c.height && Math.random() > 0.975) drops[i] = 0;
+          drops[i]++;
+        }
+      }, 45);
+    })();
+
+    // --- Звуки ---
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, duration = 0.08, type = "sine", vol = 0.08) {
+      if (!soundEnabled) return;
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      if (ctx.state === "suspended") ctx.resume();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+      gain.gain.setValueAtTime(vol, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + duration);
+    }
+
+    function sfxGood() {
+      playTone(620, 0.07, "triangle", 0.09);
+      setTimeout(() => playTone(880, 0.09, "triangle", 0.07), 55);
+    }
+
+    function sfxBad() {
+      playTone(190, 0.14, "sawtooth", 0.08);
+      setTimeout(() => playTone(130, 0.16, "sawtooth", 0.07), 70);
+    }
+
+    function sfxWin() {
+      [523, 659, 784, 1046].forEach((f, i) => {
+        setTimeout(() => playTone(f, 0.14, "triangle", 0.09), i * 85);
+      });
+    }
+
+    window.toggleSound = function () {
+      soundEnabled = !soundEnabled;
+      document.getElementById("sound-toggle").textContent = soundEnabled ? "SFX: ON" : "SFX: OFF";
+      if (soundEnabled) playTone(520, 0.06, "sine", 0.06);
+    };
+
+    // --- Сложность ---
+    let hardMode = false;
+    window.toggleMode = function () {
+      hardMode = !hardMode;
+      document.getElementById("mode-toggle").textContent = hardMode ? "MODE: HARD" : "MODE: NORM";
+      setLog(hardMode ? "HARD: быстрее сбои, x1.5 бонус к очкам." : "NORM: стандартный режим.", "#38bdf8");
+    };
+
+    // --- Тикер ---
+    const TICKER_LINES = [
+      "[net] ping 127.0.0.1: 11ms — ok",
+      "[thermal] CPU fan spinning up to 4200 RPM",
+      "[sec] firewall rule #404 dropped suspicious packet",
+      "[fs] /var/log/syslog rotated without errors",
+      "[ups] battery backup holding 99% charge"
+    ];
+    setInterval(() => {
+      const line = TICKER_LINES[Math.floor(Math.random() * TICKER_LINES.length)];
+      document.getElementById("ticker").textContent = line;
+    }, 3200);
+
+    // --- Достижения ---
+    const ACH_KEY = "sys_rescue_ach_v2";
+    const ACH_LIST = [
+      { id: "first_fix", title: "Первая починка" },
+      { id: "combo_3", title: "Комбо x2" },
+      { id: "bug_hunter", title: "Охотник на баги" },
+      { id: "firewall_breaker", title: "Взломщик фаервола" },
+      { id: "uptime_master", title: "Root God" }
+    ];
+    let unlockedAch = new Set(JSON.parse(localStorage.getItem(ACH_KEY) || "[]"));
+
+    function unlockAch(id) {
+      if (unlockedAch.has(id)) return;
+      unlockedAch.add(id);
+      localStorage.setItem(ACH_KEY, JSON.stringify([...unlockedAch]));
+      renderAchievements();
+      const item = ACH_LIST.find((a) => a.id === id);
+      if (item) setLog(`[ACH] Открыто: ${item.title}!`, "#facc15");
+    }
+
+    function renderAchievements() {
+      const el = document.getElementById("achievements");
+      el.innerHTML = ACH_LIST.map((a) => {
+        const cls = unlockedAch.has(a.id) ? "ach unlocked" : "ach";
+        return `<span class="${cls}">${unlockedAch.has(a.id) ? "★" : "☆"} ${a.title}</span>`;
+      }).join("");
+    }
+
+    // --- Рекорд ---
+    const BEST_KEY = "sys_rescue_best_score";
+    let bestScore = parseInt(localStorage.getItem(BEST_KEY) || "0", 10) || 0;
+
+    function addScore(basePoints) {
+      const modeMult = hardMode ? 1.5 : 1;
+      score += Math.round(basePoints * getMultiplier() * modeMult);
+      const isNewBest = score > bestScore;
+      if (isNewBest) {
+        bestScore = score;
+        localStorage.setItem(BEST_KEY, String(bestScore));
+      }
+      renderStats();
+      return isNewBest;
+    }
+
+    function getRank() {
+      if (score >= 550) return "Root God";
+      if (score >= 350) return "Senior Admin";
+      if (score >= 180) return "Junior Dev";
+      return "Intern";
+    }
+
+    // --- Вопросы ---
+    const QUESTIONS = [
+      { text: "Пропал интернет, сайты вообще не открываются", fix: "wifi" },
+      { text: "Экран застыл, курсор не реагирует", fix: "pc" },
+      { text: "Системный блок молчит, лампочки не горят", fix: "cable" },
+      { text: "Видео крутится вечно, хотя связь у соседей есть", fix: "wifi" },
+      { text: "Компьютер гудит как самолёт и всё тормозит", fix: "pc" },
+      { text: "Удлинитель выключился кнопкой ногой", fix: "cable" },
+      { text: "Телефон ловит Wi-Fi, а ноутбук пишет «Без сети»", fix: "wifi" },
+      { text: "Открылось 40 вкладок и окно зависло", fix: "pc" },
+      { text: "Вилка наполовину вылезла из стены", fix: "cable" },
+      { text: "Звонок в мессенджере прерывается каждые 2 секунды", fix: "wifi" },
+      { text: "Звук пропал и кнопки меню не нажимаются", fix: "pc" },
+      { text: "Монитор чёрный, кабель питания болтается", fix: "cable" },
+      { text: "Страница игры не грузится, хотя другие вкладки есть", fix: "wifi" },
+      { text: "Программа не отвечает уже 5 минут", fix: "pc" },
+      { text: "Свет в комнате моргнул и ПК вырубился", fix: "cable" },
+      { text: "Wi-Fi пропал после переезда роутера в угол", fix: "wifi" },
+      { text: "Клавиатура пишет с задержкой в 3 секунды", fix: "pc" },
+      { text: "Сетевой фильтр не подаёт питание на блок", fix: "cable" }
+    ];
+
+    let score = 0;
+    let streak = 0;
+    let lives = 3;
+    let time = 40;
+    let currentStage = 1;
+    let active = false;
+    let ended = false;
+    let timerId = null;
+    let spawnId = null;
+    let rafId = null;
+    let questionDeck = [];
+    let currentQuestion = null;
+    let seqTarget = [];
+    let seqPos = 0;
+    let seqRounds = 0;
+
+    const winEl = document.getElementById("game-window");
+    const scoreEl = document.getElementById("score");
+    const bestScoreEl = document.getElementById("best-score");
+    const comboEl = document.getElementById("combo-badge");
+    const livesEl = document.getElementById("lives");
+    const timeEl = document.getElementById("time");
+    const contentEl = document.getElementById("stage-content");
+    const logEl = document.getElementById("log");
+    const hintEl = document.getElementById("hint");
+
+    function getMultiplier() {
+      if (streak >= 9) return 4;
+      if (streak >= 6) return 3;
+      if (streak >= 3) return 2;
+      return 1;
+    }
+
+    function triggerShake() {
+      winEl.classList.remove("shake");
+      void winEl.offsetWidth;
+      winEl.classList.add("shake");
+    }
+
+    function clearLoops() {
+      active = false;
+      clearInterval(timerId);
+      clearInterval(spawnId);
+      cancelAnimationFrame(rafId);
+    }
+
+    function renderStats() {
+      scoreEl.textContent = score;
+      bestScoreEl.textContent = bestScore;
+      comboEl.textContent = `x${getMultiplier()} (${streak})`;
+      livesEl.textContent = lives > 0 ? "❤️".repeat(lives) : "DEAD";
+      timeEl.textContent = `${Math.max(0, time)}s`;
+    }
+
+    function updatePills() {
+      [1, 2, 3, 4].forEach((n) => {
+        const pill = document.getElementById(`pill-${n}`);
+        pill.classList.remove("active", "done");
+        if (n < currentStage) pill.classList.add("done");
+        if (n === currentStage) pill.classList.add("active");
+      });
+    }
+
+    function setLog(text, color = "#6f8ba4") {
+      logEl.textContent = text;
+      logEl.style.color = color;
+    }
+
+    function showBootScreen() {
+      clearLoops();
+      ended = false;
+      renderStats();
+      renderAchievements();
+      contentEl.innerHTML = `
+        <div class="boot-card">
+          <div>&gt; BIOS CHECK: <b>OK</b></div>
+          <div>&gt; Этап 1: 18 быстрых вопросов (клавиши 1–3)</div>
+          <div>&gt; Этап 2: кликни 12 красных багов, не трогая файлы</div>
+          <div>&gt; Этап 3: уворот на canvas (стрелки или мышь)</div>
+          <div>&gt; Этап 4: пробей фаервол комбинацией W/A/S/D</div>
+        </div>
+        <div class="btns">
+          <button class="action-btn center" onclick="startFullRun()">▶ ЗАПУСТИТЬ СИСТЕМУ</button>
+        </div>
+      `;
+    }
+
+    function loseLife(reason) {
+      sfxBad();
+      triggerShake();
+      streak = 0;
+      lives -= 1;
+      renderStats();
+      setLog(`[ERR] ${reason}`, "#ff4d6a");
+      if (lives <= 0) {
+        clearLoops();
+        ended = true;
+        contentEl.innerHTML = `
+          <div class="alert bsod">
+            <strong>:( Your PC ran into a problem</strong>
+            STOP_CODE: STAGE_${currentStage}_CRASH<br/>
+            RANK: ${getRank()} &nbsp;|&nbsp; SCORE: ${score} &nbsp;|&nbsp; BEST: ${bestScore}<br/>
+            Нажми <b>R</b> или «Начать с 1 этапа» для перезагрузки.
+          </div>
+        `;
+      }
+    }
+
+    function finishStage(nextStage) {
+      clearLoops();
+      sfxWin();
+      if (nextStage <= 4) {
+        setLog(`[OK] Этап ${currentStage} пройден. Загрузка следующего...`, "#00ff88");
+        setTimeout(() => startStage(nextStage), 900);
+      } else {
+        ended = true;
+        unlockAch("uptime_master");
+        document.getElementById("pill-4").classList.remove("active");
+        document.getElementById("pill-4").classList.add("done");
+        contentEl.innerHTML = `
+          <div class="alert" style="border-color:#00ff88; border-left-color:#00ff88; color:#00ff88;">
+            ALL SYSTEMS ONLINE! (${getRank()})<br/>
+            ФИНАЛ: ${score} &nbsp;|&nbsp; РЕКОРД: ${bestScore}
+          </div>
+        `;
+        setLog("[DONE] Система спасена! Нажми R для нового забега.", "#00ff88");
+      }
+    }
+
+    function startTimer(seconds, onComplete) {
+      time = hardMode ? Math.max(12, seconds - 5) : seconds;
+      renderStats();
+      clearInterval(timerId);
+      timerId = setInterval(() => {
+        if (!active) return;
+        time -= 1;
+        renderStats();
+        if (time <= 0) onComplete();
+      }, 1000);
+    }
+
+    // ЭТАП 1
+    function initQuizStage() {
+      hintEl.textContent = "⌨ Клавиши [1] [2] [3] или клик по кнопкам ниже.";
+      questionDeck = [...QUESTIONS].sort(() => Math.random() - 0.5);
+      contentEl.innerHTML = `
+        <div class="alert" id="q-text">Загрузка задачи...</div>
+        <div class="btns">
+          <button class="action-btn" onclick="answerQuiz('wifi')">[1] &nbsp;Перезагрузить роутер</button>
+          <button class="action-btn" onclick="answerQuiz('pc')">[2] &nbsp;Перезагрузить компьютер</button>
+          <button class="action-btn" onclick="answerQuiz('cable')">[3] &nbsp;Воткнуть кабель в розетку</button>
+        </div>
+      `;
+      nextQuestion();
+      startTimer(40, () => {
+        if (questionDeck.length === 0) finishStage(2);
+        else loseLife("Таймаут на этапе вопросов!");
+      });
+    }
+
+    function nextQuestion() {
+      if (questionDeck.length === 0) {
+        addScore(30);
+        finishStage(2);
+        return;
+      }
+      currentQuestion = questionDeck.pop();
+      const idx = QUESTIONS.length - questionDeck.length;
+      document.getElementById("q-text").textContent = `> [${idx}/${QUESTIONS.length}] ${currentQuestion.text}`;
+    }
+
+    window.answerQuiz = function (choice) {
+      if (!active || !currentQuestion) return;
+      if (choice === currentQuestion.fix) {
+        streak += 1;
+        unlockAch("first_fix");
+        if (streak >= 3) unlockAch("combo_3");
+        const isBest = addScore(10);
+        sfxGood();
+        setLog(isBest ? "[NEW BEST!] Рекорд обновлён!" : `[OK] Серия ${streak}, множитель x${getMultiplier()}`, "#facc15");
+        nextQuestion();
+      } else {
+        loseLife("Неверная команда! Минус жизнь.");
+        if (active) nextQuestion();
+      }
+    };
+
+    // ЭТАП 2
+    function initAntivirusStage() {
+      hintEl.textContent = "Кликай по красным окнам [БАГ], зелёные [ФАЙЛ] не удаляй.";
+      contentEl.innerHTML = `<div class="arena" id="arena"></div>`;
+      const arena = document.getElementById("arena");
+      let cleared = 0;
+
+      spawnId = setInterval(() => {
+        if (!active) return;
+        const isBad = Math.random() < 0.72;
+        const btn = document.createElement("button");
+        btn.className = `target ${isBad ? "bad" : "good"}`;
+        btn.textContent = isBad ? "БАГ!" : "ФАЙЛ";
+        btn.style.left = `${Math.random() * 72}%`;
+        btn.style.top = `${Math.random() * 76}%`;
+
+        btn.onclick = () => {
+          if (!active) return;
+          btn.remove();
+          if (isBad) {
+            streak += 1;
+            cleared += 1;
+            if (streak >= 3) unlockAch("combo_3");
+            const isBest = addScore(15);
+            sfxGood();
+            setLog(isBest ? "[NEW BEST!] Рекорд обновлён!" : `[CLEAN] Багов: ${cleared}/12 (x${getMultiplier()})`, "#00ff88");
+            if (cleared >= 12) {
+              unlockAch("bug_hunter");
+              finishStage(3);
+            }
+          } else {
+            loseLife("Удалён системный файл!");
+          }
+        };
+
+        arena.appendChild(btn);
+        setTimeout(() => btn.remove(), hardMode ? 1250 : 1700);
+      }, hardMode ? 520 : 650);
+
+      startTimer(22, () => {
+        if (cleared >= 12) {
+          unlockAch("bug_hunter");
+          finishStage(3);
+        } else loseLife("Баги захватили систему!");
+      });
+    }
+
+    // ЭТАП 3
+    function initDodgeStage() {
+      hintEl.textContent = "Двигай мышкой или стрелками ← / →. Лови жёлтые апдейты, избегай красных сбоев.";
+      contentEl.innerHTML = `<canvas id="game-canvas" width="570" height="280"></canvas>`;
+      const canvas = document.getElementById("game-canvas");
+      const ctx = canvas.getContext("2d");
+
+      const player = { x: canvas.width / 2 - 30, y: canvas.height - 28, w: 60, h: 14 };
+      const keys = { left: false, right: false };
+      const items = [];
+      let frames = 0;
+
+      const onKeyDown = (e) => {
+        if (e.key === "ArrowLeft") keys.left = true;
+        if (e.key === "ArrowRight") keys.right = true;
+      };
+      const onKeyUp = (e) => {
+        if (e.key === "ArrowLeft") keys.left = false;
+        if (e.key === "ArrowRight") keys.right = false;
+      };
+      const onMove = (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const relX = ((e.clientX - rect.left) / rect.width) * canvas.width;
+        player.x = Math.max(0, Math.min(canvas.width - player.w, relX - player.w / 2));
+      };
+
+      window.addEventListener("keydown", onKeyDown);
+      window.addEventListener("keyup", onKeyUp);
+      canvas.addEventListener("mousemove", onMove);
+
+      function cleanupListeners() {
+        window.removeEventListener("keydown", onKeyDown);
+        window.removeEventListener("keyup", onKeyUp);
+        canvas.removeEventListener("mousemove", onMove);
+      }
+
+      startTimer(20, () => {
+        cleanupListeners();
+        addScore(50);
+        finishStage(4);
+      });
+
+      function loop() {
+        if (!active) {
+          cleanupListeners();
+          return;
+        }
+        frames += 1;
+        if (keys.left) player.x = Math.max(0, player.x - 6.5);
+        if (keys.right) player.x = Math.min(canvas.width - player.w, player.x + 6.5);
+
+        if (frames % (hardMode ? 18 : 25) === 0) {
+          items.push({
+            x: Math.random() * (canvas.width - 24),
+            y: -20,
+            size: 22,
+            speed: (hardMode ? 3.5 : 2.6) + Math.random() * 2.2,
+            good: Math.random() < 0.28
+          });
+        }
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        ctx.strokeStyle = "rgba(0, 255, 136, 0.05)";
+        for (let gx = 0; gx < canvas.width; gx += 32) {
+          ctx.beginPath();
+          ctx.moveTo(gx, 0);
+          ctx.lineTo(gx, canvas.height);
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = "#38bdf8";
+        ctx.shadowColor = "#38bdf8";
+        ctx.shadowBlur = 10;
+        ctx.fillRect(player.x, player.y, player.w, player.h);
+        ctx.shadowBlur = 0;
+
+        for (let i = items.length - 1; i >= 0; i--) {
+          const it = items[i];
+          it.y += it.speed;
+          ctx.fillStyle = it.good ? "#facc15" : "#ff4d6a";
+          ctx.fillRect(it.x, it.y, it.size, it.size);
+
+          const hit =
+            it.x < player.x + player.w &&
+            it.x + it.size > player.x &&
+            it.y < player.y + player.h &&
+            it.y + it.size > player.y;
+
+          if (hit) {
+            items.splice(i, 1);
+            if (it.good) {
+              streak += 1;
+              if (streak >= 3) unlockAch("combo_3");
+              const isBest = addScore(20);
+              sfxGood();
+              setLog(isBest ? "[NEW BEST!] Рекорд обновлён!" : `[UPD] Апдейт! x${getMultiplier()}`, "#facc15");
+            } else {
+              loseLife("Пойман критический сбой!");
+              if (!active) {
+                cleanupListeners();
+                return;
+              }
+            }
+            continue;
+          }
+          if (it.y > canvas.height + 30) items.splice(i, 1);
+        }
+
+        rafId = requestAnimationFrame(loop);
+      }
+
+      rafId = requestAnimationFrame(loop);
+    }
+
+    // ЭТАП 4: Взлом фаервола
+    const SEQ_KEYS = ["W", "A", "S", "D"];
+
+    function genSequence() {
+      const len = hardMode ? 5 : 4;
+      seqTarget = Array.from({ length: len }, () => SEQ_KEYS[Math.floor(Math.random() * SEQ_KEYS.length)]);
+      seqPos = 0;
+      renderSequence();
+    }
+
+    function renderSequence() {
+      const wrap = document.getElementById("seq-keys");
+      if (!wrap) return;
+      wrap.innerHTML = seqTarget
+        .map((k, i) => {
+          const cls = i < seqPos ? "key-chip ok" : i === seqPos ? "key-chip current" : "key-chip";
+          return `<div class="${cls}">${k}</div>`;
+        })
+        .join("");
+      const sub = document.getElementById("seq-rounds");
+      if (sub) sub.textContent = `Узлов пробито: ${seqRounds}/3`;
+    }
+
+    window.pressSeqKey = function (key) {
+      if (currentStage !== 4 || !active) return;
+      const expected = seqTarget[seqPos];
+      if (key === expected) {
+        seqPos += 1;
+        playTone(720 + seqPos * 80, 0.05, "triangle", 0.07);
+        if (seqPos >= seqTarget.length) {
+          seqRounds += 1;
+          streak += 1;
+          addScore(35);
+          sfxGood();
+          if (seqRounds >= 3) {
+            unlockAch("firewall_breaker");
+            finishStage(5);
+            return;
+          }
+          genSequence();
+        } else {
+          renderSequence();
+        }
+      } else {
+        loseLife(`Неверная клавиша (нужно ${expected})!`);
+        if (active) genSequence();
+      }
+    };
+
+    function initFirewallStage() {
+      hintEl.textContent = "Жми W / A / S / D (или стрелки) по порядку, чтобы пробить 3 узла.";
+      seqRounds = 0;
+      contentEl.innerHTML = `
+        <div class="seq-box">
+          <div style="color:#38bdf8;font-weight:bold;">FIREWALL OVERRIDE</div>
+          <div id="seq-rounds" style="font-size:12px;color:#6f8ba4;margin-top:4px;">Узлов пробито: 0/3</div>
+          <div class="seq-keys" id="seq-keys"></div>
+          <div class="pad-grid">
+            <button class="pad-btn" onclick="pressSeqKey('W')">W</button>
+            <button class="pad-btn" onclick="pressSeqKey('A')">A</button>
+            <button class="pad-btn" onclick="pressSeqKey('S')">S</button>
+            <button class="pad-btn" onclick="pressSeqKey('D')">D</button>
+          </div>
+        </div>
+      `;
+      genSequence();
+      startTimer(20, () => {
+        if (seqRounds >= 3) {
+          unlockAch("firewall_breaker");
+          finishStage(5);
+        } else loseLife("Фаервол заблокировал доступ!");
+      });
+    }
+
+    window.startStage = function (stageNum) {
+      clearLoops();
+      ended = false;
+      currentStage = stageNum;
+      active = true;
+      updatePills();
+      setLog("");
+
+      if (stageNum === 1) initQuizStage();
+      else if (stageNum === 2) initAntivirusStage();
+      else if (stageNum === 3) initDodgeStage();
+      else initFirewallStage();
+    };
+
+    window.startFullRun = function () {
+      score = 0;
+      streak = 0;
+      lives = 3;
+      renderStats();
+      startStage(1);
+    };
+
+    document.addEventListener("keydown", (e) => {
+      const k = e.key.toLowerCase();
+      if (ended && (k === "r" || k === "к")) {
+        startFullRun();
+        return;
+      }
+      if (!active) return;
+
+      if (currentStage === 1) {
+        if (e.key === "1") answerQuiz("wifi");
+        if (e.key === "2") answerQuiz("pc");
+        if (e.key === "3") answerQuiz("cable");
+      } else if (currentStage === 4) {
+        if (k === "w" || k === "ц" || e.key === "ArrowUp") pressSeqKey("W");
+        if (k === "a" || k === "ф" || e.key === "ArrowLeft") pressSeqKey("A");
+        if (k === "s" || k === "ы" || e.key === "ArrowDown") pressSeqKey("S");
+        if (k === "d" || k === "в" || e.key === "ArrowRight") pressSeqKey("D");
+      }
+    });
+
+    showBootScreen();
+  </script>
+</body>
+</html>
